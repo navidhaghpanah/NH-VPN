@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}{{ t('settings_title') }} | {{ t('app_name') }}{% endblock %}
+{% block body %}
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><span class="mark">N</span>NH <span>VPN</span></div>
+    <a href="{{ url_for('main.dashboard') }}" class="btn s ghost">← {{ t('back') }}</a>
+  </div>
+
+  {% if saved %}<div class="ok-msg">{{ t('saved_msg') }}</div>{% endif %}
+
+  <div class="panel" style="max-width:480px">
+    <h3>{{ t('appearance') }}</h3>
+    <form method="post" action="{{ url_for('main.settings') }}">
+      <input type="hidden" name="form" value="appearance">
+      <div class="field">
+        <label>{{ t('theme') }}</label>
+        <select name="theme">
+          <option value="dark" {{ 'selected' if theme == 'dark' }}>{{ t('theme_dark') }}</option>
+          <option value="light" {{ 'selected' if theme == 'light' }}>{{ t('theme_light') }}</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>{{ t('language') }}</label>
+        <select name="lang">
+          <option value="fa" {{ 'selected' if lang == 'fa' }}>فارسی</option>
+          <option value="en" {{ 'selected' if lang == 'en' }}>English</option>
+        </select>
+      </div>
+      <button class="btn g">{{ t('save') }}</button>
+    </form>
+  </div>
+
+  <div class="panel" style="max-width:480px">
+    <h3>{{ t('account_security') }}</h3>
+    <form method="post" action="{{ url_for('main.settings') }}">
+      <input type="hidden" name="form" value="account">
+      <div class="field"><label>{{ t('new_username') }}</label><input name="panel_user" placeholder="{{ cfg.panel_user }}"></div>
+      <div class="field"><label>{{ t('new_password') }}</label><input name="panel_pass" type="password"></div>
+      <button class="btn g">{{ t('save') }}</button>
+    </form>
+  </div>
+
+  <div class="panel" style="max-width:480px">
+    <h3>{{ t('telegram_bot') }}</h3>
+    <p class="hint">{{ t('telegram_bot_hint') }}</p>
+    <form method="post" action="{{ url_for('main.settings') }}">
+      <input type="hidden" name="form" value="telegram">
+      <div class="field"><label>{{ t('bot_token') }}</label><input name="telegram_bot_token" class="mono-input" value="{{ cfg.telegram_bot_token or '' }}"></div>
+      <div class="field"><label>{{ t('admin_chat_id') }}</label><input name="telegram_chat_id" class="mono-input" value="{{ cfg.telegram_chat_id or '' }}"></div>
+      <button class="btn g">{{ t('save') }}</button>
+    </form>
+  </div>
+
+  <div class="panel" style="max-width:480px">
+    <h3>{{ t('vpn_psk') }}</h3>
+    <p class="hint">{{ t('vpn_psk_hint') }}</p>
+    <form method="post" action="{{ url_for('main.settings') }}">
+      <input type="hidden" name="form" value="psk">
+      <div class="field"><input name="vpn_psk" class="mono-input" value="{{ current_psk }}"></div>
+      <button class="btn g">{{ t('save') }}</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -9,11 +9,12 @@ import re
 import subprocess
 from pathlib import Path
 
-from . import USAGE_PATH, USERS_PATH
+from . import CONFIG_PATH, USAGE_PATH, USERS_PATH
 
 CHAP_SECRETS = Path("/etc/ppp/chap-secrets")
 IPSEC_SECRETS = Path("/etc/ipsec.secrets")
 GB = 1024**3
+PSK_RE = re.compile(r'(%any\s+%any\s+:\s+PSK\s+")([^"]*)(")')
 
 EAP_BLOCK_START = "# --- NH-VPN EAP users (auto-generated, do not edit) ---"
 EAP_BLOCK_END = "# --- end NH-VPN EAP users ---"
@@ -29,6 +30,26 @@ def _jload(path: Path) -> dict:
 def _jsave(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+
+
+def save_config(cfg: dict) -> None:
+    _jsave(CONFIG_PATH, cfg)
+
+
+def get_psk() -> str:
+    text = IPSEC_SECRETS.read_text() if IPSEC_SECRETS.exists() else ""
+    m = PSK_RE.search(text)
+    return m.group(2) if m else ""
+
+
+def set_psk(new_psk: str) -> None:
+    text = IPSEC_SECRETS.read_text() if IPSEC_SECRETS.exists() else ""
+    if PSK_RE.search(text):
+        text = PSK_RE.sub(lambda m: m.group(1) + new_psk + m.group(3), text)
+    else:
+        text = f'%any  %any  : PSK "{new_psk}"\n' + text
+    IPSEC_SECRETS.write_text(text)
+    subprocess.call(["ipsec", "rereadsecrets"])
 
 
 def list_users() -> dict:

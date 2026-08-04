@@ -5,10 +5,25 @@ from flask import Blueprint, current_app, redirect, render_template, request, se
 from . import backup as backup_mod
 from . import status as status_mod
 from . import telegram_bot, vpn
+from .i18n import translator
 
 bp = Blueprint("main", __name__)
 
 _bot_started = False
+
+
+def current_theme() -> str:
+    return request.cookies.get("nh_theme", "dark")
+
+
+def current_lang() -> str:
+    return request.cookies.get("nh_lang", "fa")
+
+
+@bp.app_context_processor
+def inject_i18n():
+    lang = current_lang()
+    return {"t": translator(lang), "lang": lang, "theme": current_theme()}
 
 
 def login_required(view):
@@ -39,7 +54,7 @@ def login():
         if u == cfg.get("panel_user") and p == cfg.get("panel_pass"):
             session["authed"] = True
             return redirect(url_for("main.dashboard"))
-        error = "نام کاربری یا رمز عبور اشتباه است"
+        error = True
     return render_template("login.html", error=error)
 
 
@@ -82,6 +97,7 @@ def dashboard():
     server = {
         "uptime": status_mod.fmt_uptime(status_mod.uptime_seconds()),
         "load": status_mod.load_average(),
+        "cpu_pct": status_mod.cpu_percent(),
         "mem": status_mod.memory_info(),
         "disk": status_mod.disk_info(),
         "services": status_mod.service_status(),
@@ -100,6 +116,40 @@ def dashboard():
 def backup():
     path = backup_mod.create_backup()
     return send_file(path, as_attachment=True, download_name=path.name)
+
+
+@bp.route("/settings", methods=["GET", "POST"])
+@login_required
+def settings():
+    cfg = current_app.config["NH_VPN"]
+    saved = False
+    if request.method == "POST":
+        form = request.form.get("form")
+        if form == "appearance":
+            resp = redirect(url_for("main.settings"))
+            resp.set_cookie("nh_theme", request.form.get("theme", "dark"), max_age=31536000)
+            resp.set_cookie("nh_lang", request.form.get("lang", "fa"), max_age=31536000)
+            return resp
+        if form == "account":
+            new_user = request.form.get("panel_user", "").strip()
+            new_pass = request.form.get("panel_pass", "").strip()
+            if new_user:
+                cfg["panel_user"] = new_user
+            if new_pass:
+                cfg["panel_pass"] = new_pass
+            vpn.save_config(cfg)
+            saved = True
+        elif form == "telegram":
+            cfg["telegram_bot_token"] = request.form.get("telegram_bot_token", "").strip()
+            cfg["telegram_chat_id"] = request.form.get("telegram_chat_id", "").strip()
+            vpn.save_config(cfg)
+            saved = True
+        elif form == "psk":
+            new_psk = request.form.get("vpn_psk", "").strip()
+            if new_psk:
+                vpn.set_psk(new_psk)
+            saved = True
+    return render_template("settings.html", cfg=cfg, saved=saved, current_psk=vpn.get_psk())
 
 
 @bp.route("/add", methods=["POST"])

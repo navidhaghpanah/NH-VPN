@@ -93,13 +93,14 @@ def _handle_update(token: str, admin_chat_id: str, update: dict) -> None:
 
 
 def run_polling_loop() -> None:
-    cfg = load_config()
-    token = cfg.get("telegram_bot_token")
-    admin_chat_id = cfg.get("telegram_chat_id")
-    if not token or not admin_chat_id:
-        return
     offset = 0
     while True:
+        cfg = load_config()
+        token = cfg.get("telegram_bot_token")
+        admin_chat_id = cfg.get("telegram_chat_id")
+        if not token or not admin_chat_id:
+            time.sleep(5)
+            continue
         try:
             resp = _api(token, "getUpdates", offset=offset, timeout=25)
             for update in resp.get("result", []):

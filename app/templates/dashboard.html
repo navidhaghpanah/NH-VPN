@@ -1,54 +1,59 @@
 {% extends "base.html" %}
-{% block title %}داشبورد | NH VPN{% endblock %}
+{% block title %}{{ t('app_name') }}{% endblock %}
 {% block body %}
 <div id="app" class="wrap">
   <div class="top">
     <div class="brand"><span class="mark">N</span>NH <span>VPN</span></div>
-    <a href="{{ url_for('main.logout') }}" class="btn r s">خروج</a>
+    <div class="top-actions">
+      <a href="{{ url_for('main.settings') }}" class="btn s ghost">⚙ {{ t('settings') }}</a>
+      <a href="{{ url_for('main.logout') }}" class="btn r s">{{ t('logout') }}</a>
+    </div>
   </div>
 
   <div class="panel">
-    <h3>وضعیت سرور</h3>
+    <h3>{{ t('server_status') }}</h3>
     <div class="cards">
-      <div class="card"><div class="k">آپ‌تایم</div><div class="v">{{ server.uptime }}</div></div>
-      <div class="card"><div class="k">حافظه</div><div class="v">{{ server.mem.pct }}٪</div>
+      <div class="card"><div class="k">{{ t('uptime') }}</div><div class="v">{{ server.uptime }}</div></div>
+      <div class="card"><div class="k">CPU</div><div class="v">{{ server.cpu_pct }}٪</div>
+        <div class="bar"><i style="width:{{ server.cpu_pct }}%"></i></div></div>
+      <div class="card"><div class="k">{{ t('ram') }}</div><div class="v">{{ server.mem.pct }}٪</div>
         <div class="bar"><i style="width:{{ server.mem.pct }}%"></i></div></div>
-      <div class="card"><div class="k">دیسک</div><div class="v">{{ server.disk.pct }}٪</div>
+      <div class="card"><div class="k">{{ t('disk') }}</div><div class="v">{{ server.disk.pct }}٪</div>
         <div class="bar"><i style="width:{{ server.disk.pct }}%"></i></div></div>
-      <div class="card"><div class="k">کاربران آنلاین / کل</div><div class="v"><span style="color:#22c55e">{{ n_online }}</span> / {{ server.total_users }}</div></div>
+      <div class="card"><div class="k">{{ t('online_total_users') }}</div><div class="v"><span style="color:#22c55e">{{ n_online }}</span> / {{ server.total_users }}</div></div>
     </div>
     <div class="cards">
-      <div class="card"><div class="k">IP سرور</div><div class="v mono" style="font-size:15px">{{ server.server_ip }}</div></div>
-      <div class="card"><div class="k">دانلود زنده</div><div class="v" style="color:#22c55e;font-size:16px">↓ {{ server.down_rate }}</div></div>
-      <div class="card"><div class="k">آپلود زنده</div><div class="v" style="color:#eab308;font-size:16px">↑ {{ server.up_rate }}</div></div>
-      <div class="card"><div class="k">مجموع مصرف کل کاربران</div><div class="v" style="font-size:16px">{{ server.total_traffic }}</div></div>
+      <div class="card"><div class="k">{{ t('server_ip') }}</div><div class="v mono" style="font-size:15px">{{ server.server_ip }}</div></div>
+      <div class="card"><div class="k">{{ t('live_download') }}</div><div class="v" style="color:#22c55e;font-size:16px">↓ {{ server.down_rate }}</div></div>
+      <div class="card"><div class="k">{{ t('live_upload') }}</div><div class="v" style="color:#eab308;font-size:16px">↑ {{ server.up_rate }}</div></div>
+      <div class="card"><div class="k">{{ t('total_usage') }}</div><div class="v" style="font-size:16px">{{ server.total_traffic }}</div></div>
     </div>
     <div class="svc-row">
       {% for name, st in server.services.items() %}
-        <span class="svc {{ 'on' if st == 'active' else 'off' }}">{{ name }}: {{ 'فعال' if st == 'active' else 'غیرفعال' }}</span>
+        <span class="svc {{ 'on' if st == 'active' else 'off' }}">{{ name }}: {{ st }}</span>
       {% endfor %}
     </div>
   </div>
 
   <div class="panel">
-    <h3>➕ افزودن کاربر جدید</h3>
+    <h3>➕ {{ t('add_user') }}</h3>
     <form class="add" method="post" action="{{ url_for('main.add') }}">
-      <div><label>نام کاربری</label><input name="u" required></div>
-      <div><label>رمز عبور</label><input name="p" required></div>
-      <div><label>سهمیه (گیگابایت)</label><input name="q" type="number" step="0.5" value="20" required></div>
-      <div><label>مدت (روز) — ۰ = نامحدود</label><input name="d" type="number" value="30" required></div>
-      <button class="btn g">افزودن</button>
+      <div><label>{{ t('username') }}</label><input name="u" required></div>
+      <div><label>{{ t('password') }}</label><input name="p" required></div>
+      <div><label>{{ t('quota_gb') }}</label><input name="q" type="number" step="0.5" value="20" required></div>
+      <div><label>{{ t('days_unlimited') }}</label><input name="d" type="number" value="30" required></div>
+      <button class="btn g">{{ t('add') }}</button>
     </form>
   </div>
 
   <div class="panel">
-    <h3>کاربران ({{ rows|length }})</h3>
+    <h3>{{ t('users') }} ({{ rows|length }})</h3>
     <div class="table-wrap">
     <table>
-      <tr><th>وضعیت</th><th>نام کاربری</th><th>رمز عبور</th><th>مصرف</th><th>سهمیه</th><th>ایجاد</th><th>انقضا</th><th>عملیات</th></tr>
+      <tr><th>{{ t('status') }}</th><th>{{ t('username') }}</th><th>{{ t('password') }}</th><th>{{ t('usage') }}</th><th>{{ t('quota') }}</th><th>{{ t('created') }}</th><th>{{ t('expiry') }}</th><th>{{ t('actions') }}</th></tr>
       {% for r in rows %}
       <tr>
-        <td>{% if r.online %}<span class="on">● آنلاین</span>{% else %}<span class="off">○ آفلاین</span>{% endif %}</td>
+        <td>{% if r.online %}<span class="on">● {{ t('online') }}</span>{% else %}<span class="off">○ {{ t('offline') }}</span>{% endif %}</td>
         <td>{{ r.name }}</td>
         <td class="mono">{{ r.password }}</td>
         <td>
@@ -57,12 +62,12 @@
         </td>
         <td>{{ r.quota_gb }} GB</td>
         <td>{{ r.created }}</td>
-        <td>{{ r.expire or "نامحدود" }}</td>
+        <td>{{ r.expire or t('unlimited') }}</td>
         <td>
           <div class="acts">
-            <form method="post" action="{{ url_for('main.renew') }}"><input type="hidden" name="u" value="{{ r.name }}"><input type="hidden" name="d" value="30"><button class="btn s y">+۳۰روز</button></form>
-            <form method="post" action="{{ url_for('main.reset') }}"><input type="hidden" name="u" value="{{ r.name }}"><button class="btn s b">صفر مصرف</button></form>
-            <form method="post" action="{{ url_for('main.delete') }}" onsubmit="return confirm('حذف {{ r.name }}؟')"><input type="hidden" name="u" value="{{ r.name }}"><button class="btn s r">حذف</button></form>
+            <form method="post" action="{{ url_for('main.renew') }}"><input type="hidden" name="u" value="{{ r.name }}"><input type="hidden" name="d" value="30"><button class="btn s y">{{ t('renew_30') }}</button></form>
+            <form method="post" action="{{ url_for('main.reset') }}"><input type="hidden" name="u" value="{{ r.name }}"><button class="btn s b">{{ t('reset_usage') }}</button></form>
+            <form method="post" action="{{ url_for('main.delete') }}" onsubmit="return confirm('{{ t('confirm_delete', name=r.name) }}')"><input type="hidden" name="u" value="{{ r.name }}"><button class="btn s r">{{ t('delete') }}</button></form>
           </div>
         </td>
       </tr>
@@ -72,14 +77,16 @@
   </div>
 
   <div class="panel">
-    <h3>اتصال سریع</h3>
-    <p class="hint">سرور: <span class="mono">{{ server.domain or server.server_ip }}</span> — L2TP از تنظیمات VPN گوشی با نوع «L2TP» و IKEv2 با نوع «IKEv2» و همون یوزرنیم/پسورد بالا وصل بشید. نیازی به اپ جانبی نیست.</p>
+    <h3>{{ t('quick_connect') }}</h3>
+    <p class="hint">{{ t('quick_connect_hint', server=(server.domain or server.server_ip)) }}</p>
   </div>
 
-  <div class="panel">
-    <h3>پشتیبان‌گیری</h3>
-    <p class="hint">دانلود یه فایل بک‌آپ از کاربران/تنظیمات (یا با دستور <span class="mono">/backup</span> تو بات تلگرام).</p>
-    <a href="{{ url_for('main.backup') }}" class="btn b">⬇ دانلود بک‌آپ</a>
+  <div class="panel backup-row">
+    <div>
+      <h3>{{ t('backup') }}</h3>
+      <p class="hint">{{ t('backup_hint') }}</p>
+    </div>
+    <a href="{{ url_for('main.backup') }}" class="btn s b">{{ t('download_backup') }}</a>
   </div>
 </div>
 {% endblock %}

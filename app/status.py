@@ -8,6 +8,40 @@ from pathlib import Path
 _RATE_STATE = Path("/run/nh-vpn-netrate.json")
 
 
+_CPU_STATE = Path("/run/nh-vpn-cpurate.json")
+
+
+def _read_cpu_ticks() -> tuple[int, int]:
+    try:
+        with open("/proc/stat") as f:
+            parts = f.readline().split()[1:]
+        nums = [int(x) for x in parts]
+        idle = nums[3] + (nums[4] if len(nums) > 4 else 0)
+        total = sum(nums)
+        return idle, total
+    except Exception:
+        return 0, 0
+
+
+def cpu_percent() -> float:
+    idle, total = _read_cpu_ticks()
+    prev = {}
+    try:
+        prev = json.loads(_CPU_STATE.read_text())
+    except Exception:
+        pass
+    pct = 0.0
+    if prev.get("total") and total > prev["total"]:
+        d_total = total - prev["total"]
+        d_idle = idle - prev.get("idle", idle)
+        pct = round(max(0.0, 100.0 * (d_total - d_idle) / d_total), 1)
+    try:
+        _CPU_STATE.write_text(json.dumps({"idle": idle, "total": total}))
+    except Exception:
+        pass
+    return pct
+
+
 def default_iface() -> str:
     out = _run(["ip", "route", "show", "default"])
     m = re.search(r"dev (\S+)", out)
