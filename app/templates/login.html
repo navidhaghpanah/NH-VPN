@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}ورود | NH VPN{% endblock %}
+{% block body %}
+<div class="lg">
+  <form class="box" method="post" action="{{ url_for('main.login') }}">
+    <div class="logo">N</div>
+    <h1>NH <span>VPN</span></h1>
+    <p>پنل مدیریت L2TP / IKEv2</p>
+    {% if error %}<div class="err">{{ error }}</div>{% endif %}
+    <label>نام کاربری</label>
+    <input name="u" autofocus required>
+    <label>رمز عبور</label>
+    <input name="p" type="password" required>
+    <button class="btn b">ورود</button>
+  </form>
+</div>
+{% endblock %}

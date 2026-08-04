@@ -1,0 +1,140 @@
+import json
+import re
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+_RATE_STATE = Path("/run/nh-vpn-netrate.json")
+
+
+def default_iface() -> str:
+    out = _run(["ip", "route", "show", "default"])
+    m = re.search(r"dev (\S+)", out)
+    return m.group(1) if m else "eth0"
+
+
+def _iface_bytes(iface: str) -> tuple[int, int]:
+    try:
+        with open(f"/sys/class/net/{iface}/statistics/rx_bytes") as f:
+            rx = int(f.read())
+        with open(f"/sys/class/net/{iface}/statistics/tx_bytes") as f:
+            tx = int(f.read())
+        return rx, tx
+    except Exception:
+        return 0, 0
+
+
+def network_rate(iface: str | None = None) -> dict:
+    """Bytes/sec since the previous call (persisted across requests via
+    a small state file), so the dashboard can show a live speed."""
+    iface = iface or default_iface()
+    now = time.time()
+    rx, tx = _iface_bytes(iface)
+    prev = {}
+    try:
+        prev = json.loads(_RATE_STATE.read_text())
+    except Exception:
+        pass
+    down_rate = up_rate = 0.0
+    if prev.get("iface") == iface and prev.get("t"):
+        dt = max(now - prev["t"], 0.001)
+        down_rate = max(0, (rx - prev.get("rx", rx)) / dt)
+        up_rate = max(0, (tx - prev.get("tx", tx)) / dt)
+    try:
+        _RATE_STATE.write_text(json.dumps({"t": now, "rx": rx, "tx": tx, "iface": iface}))
+    except Exception:
+        pass
+    return {"down": down_rate, "up": up_rate}
+
+
+def _run(cmd: list[str]) -> str:
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=5).stdout
+    except Exception:
+        return ""
+
+
+def uptime_seconds() -> float:
+    try:
+        with open("/proc/uptime") as f:
+            return float(f.read().split()[0])
+    except Exception:
+        return 0.0
+
+
+def load_average() -> tuple[float, float, float]:
+    try:
+        import os
+
+        return os.getloadavg()
+    except Exception:
+        return (0.0, 0.0, 0.0)
+
+
+def memory_info() -> dict:
+    info = {}
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                key, _, rest = line.partition(":")
+                info[key] = int(rest.strip().split()[0]) * 1024
+    except Exception:
+        pass
+    total = info.get("MemTotal", 0)
+    avail = info.get("MemAvailable", 0)
+    used = total - avail
+    pct = round(used * 100 / total, 1) if total else 0
+    return {"total": total, "used": used, "available": avail, "pct": pct}
+
+def disk_info() -> dict:
+    total, used, free = shutil.disk_usage("/")
+    pct = round(used * 100 / total, 1) if total else 0
+    return {"total": total, "used": used, "free": free, "pct": pct}
+
+
+def ipsec_active_connections() -> list[dict]:
+    out = _run(["ipsec", "statusall"])
+    conns = []
+    for m in re.finditer(r"^(\S+)\[\d+\]: ESTABLISHED (\d+ \w+ ago), ([\d.:a-fA-F]+)\[([^\]]*)\]\.\.\.([\d.:a-fA-F]+)\[([^\]]*)\]", out, re.M):
+        conns.append({
+            "name": m.group(1),
+            "since": m.group(2),
+            "local": m.group(3),
+            "local_id": m.group(4),
+            "remote": m.group(5),
+            "remote_id": m.group(6),
+        })
+    return conns
+
+
+def service_status() -> dict:
+    services = ["strongswan-starter", "xl2tpd", "nh-vpn-panel"]
+    out = {}
+    for s in services:
+        r = subprocess.run(["systemctl", "is-active", s], capture_output=True, text=True)
+        out[s] = r.stdout.strip()
+    return out
+
+
+def fmt_bytes(n: float) -> str:
+    n = float(n)
+    for unit in ["B", "KB", "MB", "GB", "TB"]:
+        if n < 1024:
+            return f"{n:.2f} {unit}"
+        n /= 1024
+    return f"{n:.2f} PB"
+
+
+def fmt_uptime(seconds: float) -> str:
+    seconds = int(seconds)
+    days, seconds = divmod(seconds, 86400)
+    hours, seconds = divmod(seconds, 3600)
+    minutes, _ = divmod(seconds, 60)
+    parts = []
+    if days:
+        parts.append(f"{days}d")
+    if hours or days:
+        parts.append(f"{hours}h")
+    parts.append(f"{minutes}m")
+    return " ".join(parts)
