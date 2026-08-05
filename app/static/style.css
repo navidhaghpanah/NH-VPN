@@ -54,6 +54,11 @@ body {
 .top-actions { display: flex; gap: 10px; }
 
 .brand { font-size: 22px; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+.brand-nh { display: inline-block; animation: nhSwing 2.4s ease-in-out infinite; }
+@keyframes nhSwing {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(6px); }
+}
 .brand span { color: var(--primary); }
 .mark {
   width: 34px; height: 34px; border-radius: 10px;
@@ -107,7 +112,7 @@ input, select {
 
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; background: var(--panel); }
-th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--border); font-size: 13px; white-space: nowrap; }
+th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--border); font-size: 13px; white-space: nowrap; vertical-align: middle; }
 th { background: var(--th-bg); color: var(--muted); font-weight: 700; }
 tr:hover td { background: var(--row-hover); }
 
@@ -125,6 +130,54 @@ tr:hover td { background: var(--row-hover); }
 .backup-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .backup-row h3 { margin-bottom: 4px; }
 .backup-row .btn { flex-shrink: 0; }
+
+.svc-card { text-align: center; }
+
+.menu { position: relative; display: inline-block; }
+.menu summary {
+  list-style: none; cursor: pointer; width: 30px; height: 30px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; font-size: 18px;
+  border: 1px solid var(--border); color: var(--text); user-select: none;
+}
+.menu summary::-webkit-details-marker { display: none; }
+.menu[open] summary { background: var(--row-hover); }
+.menu-list {
+  position: fixed; z-index: 200;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+  min-width: 150px; padding: 6px; box-shadow: 0 12px 30px rgba(0,0,0,.35);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.menu-item {
+  background: none; border: 0; color: var(--text); text-align: right; padding: 8px 10px;
+  border-radius: 7px; cursor: pointer; font-family: inherit; font-size: 13px; width: 100%;
+}
+.menu-item:hover { background: var(--row-hover); }
+.menu-item.danger { color: var(--red); }
+
+.mini-line { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.spark { width: 100%; height: 26px; margin-top: 6px; display: block; }
+
+.svc-mini-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 12px; }
+.svc-mini-row .btn { padding: 2px 8px; font-size: 11px; }
+
+.gauge-svg-mini { width: 100%; max-width: 150px; display: block; margin: 2px auto -18px; }
+.gauge-mini-value { fill: var(--text); font-size: 22px; font-weight: 800; font-family: inherit; }
+.gauge-mini-unit { fill: var(--muted); font-size: 9px; font-family: inherit; }
+.gauge-results-mini { display: flex; justify-content: center; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.gauge-results-mini b { color: var(--text); font-weight: 700; }
+.gauge-label { color: var(--muted); font-size: 11px; margin-top: 4px; text-align: center; }
+
+.ookla-numbers { display: flex; justify-content: space-around; margin-top: 4px; }
+.ookla-numbers > div { text-align: center; }
+.ookla-numbers b { font-size: 20px; font-weight: 800; display: block; }
+.ookla-numbers small { color: var(--muted); font-size: 10px; }
+.ookla-arrow { font-size: 12px; }
+.ookla-badge { text-align: center; color: var(--muted); font-size: 10px; margin-top: 6px; opacity: .7; }
+
+.edit-row { display: none; }
+.edit-row.open { display: table-row; }
+.edit-row td { background: var(--row-hover); padding: 14px; }
+.edit-row .add > div { min-width: 130px; }
 
 /* login */
 .lg { min-height: 100vh; display: flex; align-items: center; justify-content: center; }

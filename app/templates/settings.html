@@ -3,7 +3,7 @@
 {% block body %}
 <div class="wrap">
   <div class="top">
-    <div class="brand"><span class="mark">N</span>NH <span>VPN</span></div>
+    <div class="brand"><span class="mark">N</span><span class="brand-nh">NH</span> <span>VPN</span></div>
     <a href="{{ url_for('main.dashboard') }}" class="btn s ghost">← {{ t('back') }}</a>
   </div>
 
@@ -48,6 +48,17 @@
       <input type="hidden" name="form" value="telegram">
       <div class="field"><label>{{ t('bot_token') }}</label><input name="telegram_bot_token" class="mono-input" value="{{ cfg.telegram_bot_token or '' }}"></div>
       <div class="field"><label>{{ t('admin_chat_id') }}</label><input name="telegram_chat_id" class="mono-input" value="{{ cfg.telegram_chat_id or '' }}"></div>
+      <button class="btn g">{{ t('save') }}</button>
+    </form>
+  </div>
+
+  <div class="panel" style="max-width:480px">
+    <h3>{{ t('dns_settings') }}</h3>
+    <p class="hint">{{ t('dns_hint') }}</p>
+    <form method="post" action="{{ url_for('main.settings') }}">
+      <input type="hidden" name="form" value="dns">
+      <div class="field"><label>{{ t('primary_dns') }}</label><input name="dns1" class="mono-input" value="{{ current_dns[0] if current_dns|length > 0 else '' }}"></div>
+      <div class="field"><label>{{ t('secondary_dns') }}</label><input name="dns2" class="mono-input" value="{{ current_dns[1] if current_dns|length > 1 else '' }}"></div>
       <button class="btn g">{{ t('save') }}</button>
     </form>
   </div>

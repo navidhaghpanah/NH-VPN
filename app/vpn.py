@@ -6,6 +6,7 @@ model as the old panel, but unified across both VPN modes."""
 import datetime
 import json
 import re
+import secrets
 import subprocess
 from pathlib import Path
 
@@ -36,6 +37,33 @@ def save_config(cfg: dict) -> None:
     _jsave(CONFIG_PATH, cfg)
 
 
+OPTIONS_XL2TPD = Path("/etc/ppp/options.xl2tpd")
+IPSEC_CONF = Path("/etc/ipsec.conf")
+DNS_RE_PPP = re.compile(r"^ms-dns .*$", re.M)
+DNS_RE_IKE = re.compile(r"(rightdns=)([^\n]*)")
+
+
+def get_dns() -> list[str]:
+    text = OPTIONS_XL2TPD.read_text() if OPTIONS_XL2TPD.exists() else ""
+    return re.findall(r"^ms-dns (\S+)", text, re.M)
+
+
+def set_dns(dns_list: list[str]) -> None:
+    dns_list = [d.strip() for d in dns_list if d.strip()][:2] or ["8.8.8.8", "8.8.4.4"]
+
+    ppp_text = OPTIONS_XL2TPD.read_text() if OPTIONS_XL2TPD.exists() else ""
+    ppp_text = re.sub(r"^ms-dns .*\n?", "", ppp_text, flags=re.M)
+    ppp_text = ppp_text.rstrip("\n") + "\n" + "\n".join(f"ms-dns {d}" for d in dns_list) + "\n"
+    OPTIONS_XL2TPD.write_text(ppp_text)
+
+    ike_text = IPSEC_CONF.read_text() if IPSEC_CONF.exists() else ""
+    ike_text = DNS_RE_IKE.sub(lambda m: m.group(1) + ",".join(dns_list), ike_text)
+    IPSEC_CONF.write_text(ike_text)
+
+    subprocess.call(["systemctl", "reload-or-restart", "xl2tpd"])
+    subprocess.call(["ipsec", "reload"])
+
+
 def get_psk() -> str:
     text = IPSEC_SECRETS.read_text() if IPSEC_SECRETS.exists() else ""
     m = PSK_RE.search(text)
@@ -53,7 +81,15 @@ def set_psk(new_psk: str) -> None:
 
 
 def list_users() -> dict:
-    return _jload(USERS_PATH)
+    users = _jload(USERS_PATH)
+    changed = False
+    for info in users.values():
+        if "id" not in info:
+            info["id"] = secrets.token_hex(4)
+            changed = True
+    if changed:
+        _jsave(USERS_PATH, users)
+    return users
 
 
 def get_usage() -> dict:
@@ -64,7 +100,7 @@ def _valid_username(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]", "", name or "")
 
 
-def add_user(username: str, password: str, quota_gb: float, days: int) -> None:
+def add_user(username: str, password: str, quota_gb: float, days: int = 0, custom_id: str = "", expire: str = None) -> None:
     username = _valid_username(username)
     if not username or not password:
         return
@@ -73,12 +109,16 @@ def add_user(username: str, password: str, quota_gb: float, days: int) -> None:
         quota = int(float(quota_gb) * GB)
     except Exception:
         quota = 20 * GB
-    try:
-        d = int(days)
-    except Exception:
-        d = 0
-    expire = "" if d <= 0 else (datetime.date.today() + datetime.timedelta(days=d)).isoformat()
+
+    if expire is None:
+        try:
+            d = int(days)
+        except Exception:
+            d = 0
+        expire = "" if d <= 0 else (datetime.date.today() + datetime.timedelta(days=d)).isoformat()
+
     users[username] = {
+        "id": custom_id.strip() or secrets.token_hex(4),
         "password": password,
         "quota": quota,
         "created": datetime.date.today().isoformat(),
@@ -98,6 +138,27 @@ def delete_user(username: str) -> None:
     if username in usage:
         del usage[username]
         _jsave(USAGE_PATH, usage)
+    _sync_secrets(users)
+
+
+def edit_user(username: str, password: str = "", quota_gb: str = "", expire: str = "") -> None:
+    """Directly overwrite a user's password/quota/expiry (absolute date,
+    not additive like renew_user)."""
+    users = list_users()
+    if username not in users:
+        return
+    info = users[username]
+    if password:
+        info["password"] = password
+    if quota_gb not in ("", None):
+        try:
+            info["quota"] = int(float(quota_gb) * GB)
+        except Exception:
+            pass
+    if expire is not None:
+        info["expire"] = expire
+    users[username] = info
+    _jsave(USERS_PATH, users)
     _sync_secrets(users)
 
 

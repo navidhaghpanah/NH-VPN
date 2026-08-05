@@ -9,6 +9,22 @@
 </head>
 <body>
 {% block body %}{% endblock %}
-<script>setTimeout(function(){ if (document.getElementById('app')) location.reload(); }, 15000);</script>
+<script>
+(function () {
+  function userIsBusy() {
+    var el = document.activeElement;
+    if (el && /INPUT|SELECT|TEXTAREA/.test(el.tagName)) return true;
+    if (document.querySelector('.menu[open]')) return true;
+    if (document.querySelector('.edit-row.open')) return true;
+    return false;
+  }
+  function tick() {
+    if (!document.getElementById('app')) return;
+    if (userIsBusy()) { setTimeout(tick, 3000); return; }
+    location.reload();
+  }
+  setTimeout(tick, 90000);
+})();
+</script>
 </body>
 </html>

@@ -4,7 +4,7 @@
 <div class="lg">
   <form class="box" method="post" action="{{ url_for('main.login') }}">
     <div class="logo">N</div>
-    <h1>NH <span>VPN</span></h1>
+    <h1><span class="brand-nh">NH</span> <span>VPN</span></h1>
     <p>{{ t('login_sub') }}</p>
     {% if error %}<div class="err">{{ t('login_err') }}</div>{% endif %}
     <label>{{ t('username') }}</label>

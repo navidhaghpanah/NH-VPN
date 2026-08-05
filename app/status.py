@@ -121,6 +121,35 @@ def memory_info() -> dict:
     pct = round(used * 100 / total, 1) if total else 0
     return {"total": total, "used": used, "available": avail, "pct": pct}
 
+def swap_info() -> dict:
+    info = {}
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                key, _, rest = line.partition(":")
+                info[key] = int(rest.strip().split()[0]) * 1024
+    except Exception:
+        pass
+    total = info.get("SwapTotal", 0)
+    free = info.get("SwapFree", 0)
+    used = total - free
+    pct = round(used * 100 / total, 1) if total else 0
+    return {"total": total, "used": used, "free": free, "pct": pct}
+
+
+def connection_stats() -> dict:
+    def count_lines(path):
+        try:
+            with open(path) as f:
+                return max(0, sum(1 for _ in f) - 1)
+        except Exception:
+            return 0
+
+    tcp = count_lines("/proc/net/tcp") + count_lines("/proc/net/tcp6")
+    udp = count_lines("/proc/net/udp") + count_lines("/proc/net/udp6")
+    return {"tcp": tcp, "udp": udp, "total": tcp + udp}
+
+
 def disk_info() -> dict:
     total, used, free = shutil.disk_usage("/")
     pct = round(used * 100 / total, 1) if total else 0

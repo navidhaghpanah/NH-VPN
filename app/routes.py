@@ -1,4 +1,5 @@
 import functools
+import subprocess
 
 from flask import Blueprint, current_app, redirect, render_template, request, send_file, session, url_for
 
@@ -10,6 +11,7 @@ from .i18n import translator
 bp = Blueprint("main", __name__)
 
 _bot_started = False
+RESTARTABLE_SERVICES = {"nh-vpn-panel", "xl2tpd", "strongswan-starter"}
 
 
 def current_theme() -> str:
@@ -80,6 +82,7 @@ def dashboard():
         quota = info.get("quota", 0)
         pct = min(100, int(total * 100 / quota)) if quota else 0
         rows.append({
+            "id": info.get("id", "-"),
             "name": name,
             "password": info.get("password", ""),
             "online": name in connected_ids,
@@ -99,6 +102,7 @@ def dashboard():
         "load": status_mod.load_average(),
         "cpu_pct": status_mod.cpu_percent(),
         "mem": status_mod.memory_info(),
+        "swap": status_mod.swap_info(),
         "disk": status_mod.disk_info(),
         "services": status_mod.service_status(),
         "domain": cfg.get("domain", ""),
@@ -149,7 +153,56 @@ def settings():
             if new_psk:
                 vpn.set_psk(new_psk)
             saved = True
-    return render_template("settings.html", cfg=cfg, saved=saved, current_psk=vpn.get_psk())
+        elif form == "dns":
+            vpn.set_dns([request.form.get("dns1", ""), request.form.get("dns2", "")])
+            saved = True
+    return render_template(
+        "settings.html", cfg=cfg, saved=saved, current_psk=vpn.get_psk(), current_dns=vpn.get_dns()
+    )
+
+
+@bp.route("/api/stats")
+@login_required
+def api_stats():
+    usage = vpn.get_usage()
+    conns = status_mod.ipsec_active_connections()
+    rate = status_mod.network_rate()
+    return {
+        "cpu": status_mod.cpu_percent(),
+        "ram": status_mod.memory_info(),
+        "swap": status_mod.swap_info(),
+        "disk": status_mod.disk_info(),
+        "down_rate": rate["down"],
+        "up_rate": rate["up"],
+        "down_rate_fmt": status_mod.fmt_bytes(rate["down"]) + "/s",
+        "up_rate_fmt": status_mod.fmt_bytes(rate["up"]) + "/s",
+        "connections": status_mod.connection_stats(),
+        "online": len({c["remote_id"] for c in conns}),
+        "total_traffic_fmt": status_mod.fmt_bytes(sum(u.get("rx", 0) + u.get("tx", 0) for u in usage.values())),
+        "uptime_fmt": status_mod.fmt_uptime(status_mod.uptime_seconds()),
+    }
+
+
+@bp.route("/api/speedtest/ookla/stream", methods=["POST"])
+@login_required
+def speedtest_ookla_stream():
+    def gen():
+        proc = subprocess.Popen(
+            ["/usr/local/bin/speedtest", "--accept-license", "--accept-gdpr", "-f", "jsonl", "--progress"],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1,
+        )
+        try:
+            for line in proc.stdout:
+                line = line.strip()
+                if line.startswith("{"):
+                    yield line + "\n"
+        finally:
+            proc.wait(timeout=5)
+
+    resp = current_app.response_class(gen(), mimetype="application/x-ndjson")
+    resp.headers["X-Accel-Buffering"] = "no"
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
 
 
 @bp.route("/add", methods=["POST"])
@@ -159,7 +212,8 @@ def add():
         request.form.get("u", ""),
         request.form.get("p", ""),
         request.form.get("q", "20"),
-        request.form.get("d", "30"),
+        custom_id=request.form.get("id", ""),
+        expire=request.form.get("expire", ""),
     )
     telegram_bot.notify(f"➕ New VPN user: {request.form.get('u','')}")
     return redirect(url_for("main.dashboard"))
@@ -178,6 +232,27 @@ def delete():
 @login_required
 def renew():
     vpn.renew_user(request.form.get("u", ""), request.form.get("d", "30"))
+    return redirect(url_for("main.dashboard"))
+
+
+@bp.route("/edit", methods=["POST"])
+@login_required
+def edit():
+    vpn.edit_user(
+        request.form.get("u", ""),
+        password=request.form.get("p", ""),
+        quota_gb=request.form.get("q", ""),
+        expire=request.form.get("expire", ""),
+    )
+    return redirect(url_for("main.dashboard"))
+
+
+@bp.route("/service/restart", methods=["POST"])
+@login_required
+def service_restart():
+    name = request.form.get("name", "")
+    if name in RESTARTABLE_SERVICES:
+        subprocess.call(["systemctl", "restart", name])
     return redirect(url_for("main.dashboard"))
 
 

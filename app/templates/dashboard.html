@@ -3,7 +3,7 @@
 {% block body %}
 <div id="app" class="wrap">
   <div class="top">
-    <div class="brand"><span class="mark">N</span>NH <span>VPN</span></div>
+    <div class="brand"><span class="mark">N</span><span class="brand-nh">NH</span> <span>VPN</span></div>
     <div class="top-actions">
       <a href="{{ url_for('main.settings') }}" class="btn s ghost">⚙ {{ t('settings') }}</a>
       <a href="{{ url_for('main.logout') }}" class="btn r s">{{ t('logout') }}</a>
@@ -13,25 +13,69 @@
   <div class="panel">
     <h3>{{ t('server_status') }}</h3>
     <div class="cards">
-      <div class="card"><div class="k">{{ t('uptime') }}</div><div class="v">{{ server.uptime }}</div></div>
-      <div class="card"><div class="k">CPU</div><div class="v">{{ server.cpu_pct }}٪</div>
-        <div class="bar"><i style="width:{{ server.cpu_pct }}%"></i></div></div>
-      <div class="card"><div class="k">{{ t('ram') }}</div><div class="v">{{ server.mem.pct }}٪</div>
-        <div class="bar"><i style="width:{{ server.mem.pct }}%"></i></div></div>
+      <div class="card">
+        <div class="k">CPU</div><div class="v" id="statCpu">{{ server.cpu_pct }}٪</div>
+        <div class="bar"><i id="barCpu" style="width:{{ server.cpu_pct }}%"></i></div>
+        <canvas class="spark" id="sparkCpu" width="140" height="28"></canvas>
+      </div>
+      <div class="card">
+        <div class="k">{{ t('ram') }}</div><div class="v" id="statRam">{{ server.mem.pct }}٪</div>
+        <div class="bar"><i id="barRam" style="width:{{ server.mem.pct }}%"></i></div>
+        <canvas class="spark" id="sparkRam" width="140" height="28"></canvas>
+      </div>
+      <div class="card">
+        <div class="k">Swap</div><div class="v" id="statSwap">{{ server.swap.pct }}٪</div>
+        <div class="bar"><i id="barSwap" style="width:{{ server.swap.pct }}%"></i></div>
+        <canvas class="spark" id="sparkSwap" width="140" height="28"></canvas>
+      </div>
       <div class="card"><div class="k">{{ t('disk') }}</div><div class="v">{{ server.disk.pct }}٪</div>
         <div class="bar"><i style="width:{{ server.disk.pct }}%"></i></div></div>
-      <div class="card"><div class="k">{{ t('online_total_users') }}</div><div class="v"><span style="color:#22c55e">{{ n_online }}</span> / {{ server.total_users }}</div></div>
-    </div>
-    <div class="cards">
-      <div class="card"><div class="k">{{ t('server_ip') }}</div><div class="v mono" style="font-size:15px">{{ server.server_ip }}</div></div>
-      <div class="card"><div class="k">{{ t('live_download') }}</div><div class="v" style="color:#22c55e;font-size:16px">↓ {{ server.down_rate }}</div></div>
-      <div class="card"><div class="k">{{ t('live_upload') }}</div><div class="v" style="color:#eab308;font-size:16px">↑ {{ server.up_rate }}</div></div>
-      <div class="card"><div class="k">{{ t('total_usage') }}</div><div class="v" style="font-size:16px">{{ server.total_traffic }}</div></div>
-    </div>
-    <div class="svc-row">
-      {% for name, st in server.services.items() %}
-        <span class="svc {{ 'on' if st == 'active' else 'off' }}">{{ name }}: {{ st }}</span>
-      {% endfor %}
+      <div class="card"><div class="k">{{ t('online_total_users') }}</div><div class="v"><span style="color:#22c55e" id="statOnline">{{ n_online }}</span> / {{ server.total_users }}</div></div>
+
+      <div class="card">
+        <div class="k">{{ t('live_download') }} / {{ t('live_upload') }}</div>
+        <div class="v" style="font-size:15px;color:#22c55e" id="statDown">↓ {{ server.down_rate }}</div>
+        <div class="v" style="font-size:15px;color:#eab308" id="statUp">↑ {{ server.up_rate }}</div>
+        <canvas class="spark" id="sparkNet" width="140" height="24"></canvas>
+        <div class="mini-line" id="statTotalTraffic">{{ t('total_usage') }}: {{ server.total_traffic }}</div>
+      </div>
+
+      <div class="card">
+        <div class="k">{{ t('connections') }}</div>
+        <div class="v" id="statConns">-</div>
+        <div class="mini-line" id="statConnsSplit">TCP - / UDP -</div>
+      </div>
+
+      <div class="card">
+        <div class="k">{{ t('server_ip') }}</div>
+        <div class="v mono" style="font-size:15px">{{ server.server_ip }}</div>
+        {% if server.domain %}<div class="mini-line mono">{{ server.domain }}</div>{% endif %}
+      </div>
+
+      <div class="card">
+        <div class="k">{{ t('uptime') }}: <span id="statUptime">{{ server.uptime }}</span></div>
+        {% for name, st in server.services.items() %}
+        <div class="svc-mini-row">
+          <span class="{{ 'on' if st == 'active' else 'off' }}">{{ '●' if st == 'active' else '○' }} {{ name }}</span>
+          <form method="post" action="{{ url_for('main.service_restart') }}">
+            <input type="hidden" name="name" value="{{ name }}">
+            <button class="btn s ghost">↻</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="card">
+        <div class="k">{{ t('speedtest') }}</div>
+        <div class="ookla-numbers">
+          <div><span class="ookla-arrow" style="color:#22c55e">↓</span><b id="dlResult">-</b><small>Mbps</small></div>
+          <div><span class="ookla-arrow" style="color:#eab308">↑</span><b id="ulResult">-</b><small>Mbps</small></div>
+        </div>
+        <div class="mini-line" id="pingResult"></div>
+        <button type="button" class="btn s b" id="speedtestBtn" onclick="runSpeedtest()" style="width:100%;margin-top:8px">▶ {{ t('start_test') }}</button>
+        <div class="gauge-label" id="gaugePhase">{{ t('speedtest_idle') }}</div>
+        <div class="ookla-badge">Powered by Ookla®</div>
+      </div>
     </div>
   </div>
 
@@ -40,8 +84,9 @@
     <form class="add" method="post" action="{{ url_for('main.add') }}">
       <div><label>{{ t('username') }}</label><input name="u" required></div>
       <div><label>{{ t('password') }}</label><input name="p" required></div>
+      <div><label>ID ({{ t('optional') }})</label><input name="id" class="mono-input" placeholder="{{ t('auto') }}"></div>
       <div><label>{{ t('quota_gb') }}</label><input name="q" type="number" step="0.5" value="20" required></div>
-      <div><label>{{ t('days_unlimited') }}</label><input name="d" type="number" value="30" required></div>
+      <div><label>{{ t('expiry') }} ({{ t('optional') }})</label><input name="expire" type="date"></div>
       <button class="btn g">{{ t('add') }}</button>
     </form>
   </div>
@@ -50,10 +95,11 @@
     <h3>{{ t('users') }} ({{ rows|length }})</h3>
     <div class="table-wrap">
     <table>
-      <tr><th>{{ t('status') }}</th><th>{{ t('username') }}</th><th>{{ t('password') }}</th><th>{{ t('usage') }}</th><th>{{ t('quota') }}</th><th>{{ t('created') }}</th><th>{{ t('expiry') }}</th><th>{{ t('actions') }}</th></tr>
+      <tr><th>{{ t('status') }}</th><th>ID</th><th>{{ t('username') }}</th><th>{{ t('password') }}</th><th>{{ t('usage') }}</th><th>{{ t('quota') }}</th><th>{{ t('created') }}</th><th>{{ t('expiry') }}</th><th>{{ t('actions') }}</th></tr>
       {% for r in rows %}
       <tr>
         <td>{% if r.online %}<span class="on">● {{ t('online') }}</span>{% else %}<span class="off">○ {{ t('offline') }}</span>{% endif %}</td>
+        <td class="mono">{{ r.id }}</td>
         <td>{{ r.name }}</td>
         <td class="mono">{{ r.password }}</td>
         <td>
@@ -64,11 +110,27 @@
         <td>{{ r.created }}</td>
         <td>{{ r.expire or t('unlimited') }}</td>
         <td>
-          <div class="acts">
-            <form method="post" action="{{ url_for('main.renew') }}"><input type="hidden" name="u" value="{{ r.name }}"><input type="hidden" name="d" value="30"><button class="btn s y">{{ t('renew_30') }}</button></form>
-            <form method="post" action="{{ url_for('main.reset') }}"><input type="hidden" name="u" value="{{ r.name }}"><button class="btn s b">{{ t('reset_usage') }}</button></form>
-            <form method="post" action="{{ url_for('main.delete') }}" onsubmit="return confirm('{{ t('confirm_delete', name=r.name) }}')"><input type="hidden" name="u" value="{{ r.name }}"><button class="btn s r">{{ t('delete') }}</button></form>
-          </div>
+          <details class="menu">
+            <summary class="dots-btn">⋮</summary>
+            <div class="menu-list">
+              <button type="button" class="menu-item" onclick="document.getElementById('edit-{{ loop.index }}').classList.toggle('open')">✏️ {{ t('edit') }}</button>
+              <form method="post" action="{{ url_for('main.renew') }}"><input type="hidden" name="u" value="{{ r.name }}"><input type="hidden" name="d" value="30"><button class="menu-item">＋ {{ t('renew_30') }}</button></form>
+              <form method="post" action="{{ url_for('main.reset') }}"><input type="hidden" name="u" value="{{ r.name }}"><button class="menu-item">↺ {{ t('reset_usage') }}</button></form>
+              <form method="post" action="{{ url_for('main.delete') }}" onsubmit="return confirm('{{ t('confirm_delete', name=r.name) }}')"><input type="hidden" name="u" value="{{ r.name }}"><button class="menu-item danger">🗑 {{ t('delete') }}</button></form>
+            </div>
+          </details>
+        </td>
+      </tr>
+      <tr id="edit-{{ loop.index }}" class="edit-row">
+        <td colspan="9">
+          <form method="post" action="{{ url_for('main.edit') }}" class="add">
+            <input type="hidden" name="u" value="{{ r.name }}">
+            <div><label>ID</label><input value="{{ r.id }}" class="mono-input" disabled></div>
+            <div><label>{{ t('password') }}</label><input name="p" placeholder="{{ r.password }}"></div>
+            <div><label>{{ t('quota_gb') }}</label><input name="q" type="number" step="0.5" placeholder="{{ r.quota_gb }}"></div>
+            <div><label>{{ t('expiry') }}</label><input name="expire" type="date" value="{{ r.expire }}"></div>
+            <button class="btn b">{{ t('save') }}</button>
+          </form>
         </td>
       </tr>
       {% endfor %}
@@ -89,4 +151,135 @@
     <a href="{{ url_for('main.backup') }}" class="btn s b">{{ t('download_backup') }}</a>
   </div>
 </div>
+<script>
+document.querySelectorAll('.menu').forEach(function (el) {
+  el.addEventListener('toggle', function () {
+    document.querySelectorAll('.menu').forEach(function (o) { if (o !== el) o.open = false; });
+    if (!el.open) return;
+    var summary = el.querySelector('summary');
+    var list = el.querySelector('.menu-list');
+    var r = summary.getBoundingClientRect();
+    list.style.top = (r.bottom + 6) + 'px';
+    list.style.left = Math.max(8, r.right - list.offsetWidth) + 'px';
+  });
+});
+document.addEventListener('click', function (e) {
+  document.querySelectorAll('.menu[open]').forEach(function (el) {
+    if (!el.contains(e.target)) el.open = false;
+  });
+});
+
+async function runSpeedtest() {
+  var btn = document.getElementById('speedtestBtn');
+  var phase = document.getElementById('gaugePhase');
+  var dlEl = document.getElementById('dlResult');
+  var ulEl = document.getElementById('ulResult');
+  btn.disabled = true;
+  dlEl.textContent = '-';
+  ulEl.textContent = '-';
+  document.getElementById('pingResult').textContent = '';
+  phase.textContent = '{{ t("testing_inprogress") }}';
+  try {
+    var res = await fetch('{{ url_for("main.speedtest_ookla_stream") }}', { method: 'POST' });
+    var reader = res.body.getReader();
+    var decoder = new TextDecoder();
+    var buf = '';
+    while (true) {
+      var chunk = await reader.read();
+      if (chunk.done) break;
+      buf += decoder.decode(chunk.value, { stream: true });
+      var lines = buf.split('\n');
+      buf = lines.pop();
+      for (var i = 0; i < lines.length; i++) {
+        if (!lines[i]) continue;
+        var evt;
+        try { evt = JSON.parse(lines[i]); } catch (e) { continue; }
+        if (evt.type === 'ping') {
+          phase.textContent = '{{ t("testing_ping") }}';
+        } else if (evt.type === 'download') {
+          phase.textContent = '{{ t("testing_download") }}';
+          dlEl.textContent = (evt.download.bandwidth * 8 / 1e6).toFixed(1);
+        } else if (evt.type === 'upload') {
+          phase.textContent = '{{ t("testing_upload") }}';
+          ulEl.textContent = (evt.upload.bandwidth * 8 / 1e6).toFixed(1);
+        } else if (evt.type === 'result') {
+          dlEl.textContent = (evt.download.bandwidth * 8 / 1e6).toFixed(1);
+          ulEl.textContent = (evt.upload.bandwidth * 8 / 1e6).toFixed(1);
+          document.getElementById('pingResult').textContent = 'Ping: ' + evt.ping.latency.toFixed(1) + ' ms · ' + (evt.server ? evt.server.name : '');
+          phase.textContent = '{{ t("speedtest_done") }}';
+        }
+      }
+    }
+  } catch (e) {
+    phase.textContent = '{{ t("speedtest_error") }}';
+  }
+  btn.disabled = false;
+}
+
+var sparkHistory = { cpu: [], ram: [], swap: [], down: [], up: [] };
+var SPARK_LEN = 30;
+
+function pushHistory(key, val) {
+  var arr = sparkHistory[key];
+  arr.push(val);
+  if (arr.length > SPARK_LEN) arr.shift();
+}
+
+function drawSpark(canvasId, arr, maxVal, color, clear) {
+  var c = document.getElementById(canvasId);
+  if (!c) return;
+  var ctx = c.getContext('2d');
+  var w = c.width, h = c.height;
+  if (clear !== false) ctx.clearRect(0, 0, w, h);
+  if (arr.length < 2) return;
+  var max = maxVal || Math.max.apply(null, arr.concat([1]));
+  var denom = Math.max(arr.length - 1, 1);
+  ctx.beginPath();
+  arr.forEach(function (v, i) {
+    var x = (i / denom) * w;
+    var y = h - (Math.min(v, max) / max) * h;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+  ctx.fillStyle = color + '22';
+  ctx.fill();
+}
+
+async function pollStats() {
+  try {
+    var res = await fetch('{{ url_for("main.api_stats") }}');
+    var d = await res.json();
+
+    document.getElementById('statCpu').textContent = d.cpu.toFixed(1) + '٪';
+    document.getElementById('barCpu').style.width = d.cpu + '%';
+    pushHistory('cpu', d.cpu); drawSpark('sparkCpu', sparkHistory.cpu, 100, '#6366f1');
+
+    document.getElementById('statRam').textContent = d.ram.pct + '٪';
+    document.getElementById('barRam').style.width = d.ram.pct + '%';
+    pushHistory('ram', d.ram.pct); drawSpark('sparkRam', sparkHistory.ram, 100, '#6366f1');
+
+    document.getElementById('statSwap').textContent = d.swap.pct + '٪';
+    document.getElementById('barSwap').style.width = d.swap.pct + '%';
+    pushHistory('swap', d.swap.pct); drawSpark('sparkSwap', sparkHistory.swap, 100, '#6366f1');
+
+    document.getElementById('statDown').textContent = '↓ ' + d.down_rate_fmt;
+    document.getElementById('statUp').textContent = '↑ ' + d.up_rate_fmt;
+    pushHistory('down', d.down_rate); pushHistory('up', d.up_rate);
+    var netMax = Math.max.apply(null, sparkHistory.down.concat(sparkHistory.up, [1024]));
+    drawSpark('sparkNet', sparkHistory.down, netMax, '#22c55e', true);
+    drawSpark('sparkNet', sparkHistory.up, netMax, '#eab308', false);
+
+    document.getElementById('statConns').textContent = d.connections.total;
+    document.getElementById('statConnsSplit').textContent = 'TCP ' + d.connections.tcp + ' / UDP ' + d.connections.udp;
+    document.getElementById('statOnline').textContent = d.online;
+    document.getElementById('statTotalTraffic').textContent = '{{ t("total_usage") }}: ' + d.total_traffic_fmt;
+    document.getElementById('statUptime').textContent = d.uptime_fmt;
+  } catch (e) { /* ignore transient errors */ }
+}
+pollStats();
+setInterval(pollStats, 2500);
+</script>
 {% endblock %}
